@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CryptoFlow — Live Market Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ── HEADER ─────────────────────────────────────────────────── -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>
+          </svg>
+        </div>
+        <span>CryptoFlow</span>
+      </div>
+
+      <!-- Market Stats Ticker -->
+      <div class="market-stats" id="market-stats">
+        <div class="stat-item">
+          <span class="stat-label">Market Cap</span>
+          <span class="stat-value" id="total-mcap">—</span>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+          <span class="stat-label">24h Volume</span>
+          <span class="stat-value" id="total-vol">—</span>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+          <span class="stat-label">BTC Dominance</span>
+          <span class="stat-value" id="btc-dom">—</span>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+          <span class="stat-label">Active Coins</span>
+          <span class="stat-value" id="active-coins">—</span>
+        </div>
+      </div>
+
+      <!-- Refresh Timer -->
+      <div class="refresh-wrap">
+        <svg class="refresh-ring" viewBox="0 0 36 36" width="36" height="36">
+          <circle class="ring-bg" cx="18" cy="18" r="15" fill="none" stroke-width="2.5"/>
+          <circle class="ring-fill" id="ring-fill" cx="18" cy="18" r="15" fill="none" stroke-width="2.5"
+            stroke-dasharray="94.2" stroke-dashoffset="0" transform="rotate(-90 18 18)"/>
+        </svg>
+        <span class="refresh-label" id="refresh-label">60s</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── CONTROLS ───────────────────────────────────────────────── -->
+  <div class="controls-bar">
+    <div class="controls-inner">
+      <div class="search-wrap">
+        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input class="search-input" id="search-input" type="text" placeholder="Search coins..." autocomplete="off" />
+        <button class="search-clear" id="search-clear" aria-label="Clear search">✕</button>
+      </div>
+
+      <div class="filter-tabs" id="filter-tabs">
+        <button class="filter-tab active" data-filter="all">All</button>
+        <button class="filter-tab" data-filter="gainers">🚀 Gainers</button>
+        <button class="filter-tab" data-filter="losers">📉 Losers</button>
+        <button class="filter-tab" data-filter="watchlist">⭐ Watchlist</button>
+      </div>
+
+      <div class="sort-wrap">
+        <label class="sort-label" for="sort-select">Sort by</label>
+        <select class="sort-select" id="sort-select">
+          <option value="market_cap_desc">Market Cap ↓</option>
+          <option value="market_cap_asc">Market Cap ↑</option>
+          <option value="price_desc">Price ↓</option>
+          <option value="price_asc">Price ↑</option>
+          <option value="change_desc">Change ↓</option>
+          <option value="change_asc">Change ↑</option>
+          <option value="volume_desc">Volume ↓</option>
+          <option value="name_asc">Name A–Z</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── MAIN CONTENT ───────────────────────────────────────────── -->
+  <main class="main" id="main">
+    <!-- Loading skeletons -->
+    <div class="grid" id="coin-grid">
+      <div class="skeleton-card" id="loading-state">
+        <div class="sk sk-header"></div>
+        <div class="sk sk-price"></div>
+        <div class="sk sk-chart"></div>
+        <div class="sk sk-meta"></div>
+      </div>
+    </div>
+
+    <!-- Empty state -->
+    <div class="empty-state" id="empty-state" hidden>
+      <div class="empty-icon">🔍</div>
+      <h3>No coins found</h3>
+      <p>Try a different search or filter.</p>
+    </div>
+
+    <!-- Error state -->
+    <div class="error-state" id="error-state" hidden>
+      <div class="error-icon">⚠️</div>
+      <h3>Failed to load market data</h3>
+      <p id="error-msg">Check your connection and try again.</p>
+      <button class="retry-btn" onclick="init()">Retry</button>
+    </div>
+  </main>
+
+  <!-- ── COIN DETAIL MODAL ──────────────────────────────────────── -->
+  <div class="modal-overlay" id="modal-overlay" hidden>
+    <div class="modal" id="modal">
+      <button class="modal-close" id="modal-close">✕</button>
+      <div class="modal-header">
+        <img class="modal-icon" id="modal-icon" src="" alt="" />
+        <div>
+          <h2 class="modal-name" id="modal-name"></h2>
+          <span class="modal-symbol" id="modal-symbol"></span>
+          <span class="modal-rank" id="modal-rank"></span>
+        </div>
+        <button class="watchlist-btn modal-watch" id="modal-watch-btn" data-id="">☆</button>
+      </div>
+      <div class="modal-price-row">
+        <div class="modal-price" id="modal-price"></div>
+        <div class="modal-change" id="modal-change"></div>
+      </div>
+      <canvas class="modal-chart" id="modal-chart" width="520" height="100"></canvas>
+      <div class="modal-stats-grid">
+        <div class="modal-stat"><span class="ms-label">Market Cap</span><span class="ms-value" id="ms-mcap"></span></div>
+        <div class="modal-stat"><span class="ms-label">24h Volume</span><span class="ms-value" id="ms-vol"></span></div>
+        <div class="modal-stat"><span class="ms-label">Circulating Supply</span><span class="ms-value" id="ms-supply"></span></div>
+        <div class="modal-stat"><span class="ms-label">All-Time High</span><span class="ms-value" id="ms-ath"></span></div>
+        <div class="modal-stat"><span class="ms-label">24h High</span><span class="ms-value" id="ms-high"></span></div>
+        <div class="modal-stat"><span class="ms-label">24h Low</span><span class="ms-value" id="ms-low"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TOAST ─────────────────────────────────────────────────── -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
